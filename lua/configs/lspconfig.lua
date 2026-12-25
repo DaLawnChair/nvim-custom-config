@@ -1,71 +1,70 @@
--- load defaults i.e lua_lsp
-require("nvchad.configs.lspconfig").defaults()
-
-local lspconfig = require "lspconfig"
-
--- EXAMPLE
-local servers = { "clangd", "pylsp" } -- "pyright", "html", "cssls" 
 local nvlsp = require "nvchad.configs.lspconfig"
+nvlsp.defaults()
 
-local lsp_keymaps = function(bufnr)
-  -- go to different defintion of defintion, types, and implementations
-  vim.keymap.set("n", "K", vim.lsp.buf.hover, {buffer=bufnr})
-  vim.keymap.set("n", "gd", vim.lsp.buf.definition, {buffer=bufnr, desc="go to definition"})
-  vim.keymap.set("n", "gt", vim.lsp.buf.type_definition, {buffer=bufnr, desc="go to type definition"})
-  vim.keymap.set("n", "gi", vim.lsp.buf.implementation, {buffer=bufnr, desc="go to implementation"})
-  
-  -- go through diagnostics
-  vim.keymap.set("n", "<leader>df", vim.diagnostic.goto_next, {buffer=bufnr, desc="go to next diagnostic"})
-  vim.keymap.set("n", "<leader>dp", vim.diagnostic.goto_prev, {buffer=bufnr, desc="go to prev diagnostic"})
+-- NvChad applies its default mappings first; add ours when either server attaches.
+vim.api.nvim_create_autocmd("LspAttach", {
+  group = vim.api.nvim_create_augroup("UserLspMappings", { clear = true }),
+  callback = function(args)
+    local client = vim.lsp.get_client_by_id(args.data.client_id)
+    if not client or (client.name ~= "clangd" and client.name ~= "pylsp") then
+      return
+    end
 
-  -- list diagnostics of workspace
-  vim.keymap.set("n", "<leader>dl", require("telescope.builtin").diagnostics, {buffer=bufnr, desc="list diagnostics in ran script"})
+    local function map(lhs, rhs, desc)
+      vim.keymap.set("n", lhs, rhs, { buffer = args.buf, desc = desc })
+    end
 
-  -- finds instances of this function in the workflow
-  vim.keymap.set("n", "<leader>fr", require("telescope.builtin").lsp_references, {buffer=bufnr, desc="find all instances of this function in folder"})
-end
+    map("K", vim.lsp.buf.hover, "LSP hover")
+    map("gd", vim.lsp.buf.definition, "Go to definition")
+    map("gt", vim.lsp.buf.type_definition, "Go to type definition")
+    map("gi", vim.lsp.buf.implementation, "Go to implementation")
+    map("<leader>df", function()
+      vim.diagnostic.jump { count = 1, float = true }
+    end, "Go to next diagnostic")
+    map("<leader>dp", function()
+      vim.diagnostic.jump { count = -1, float = true }
+    end, "Go to previous diagnostic")
+    map("<leader>dl", function()
+      require("telescope.builtin").diagnostics()
+    end, "List workspace diagnostics")
+    map("<leader>fr", function()
+      require("telescope.builtin").lsp_references()
+    end, "Find references")
+  end,
+})
 
+vim.lsp.config("clangd", {
+  -- Real project flags from compile_commands.json take precedence over this fallback.
+  init_options = { fallbackFlags = { "-std=c++20" } },
+})
 
--- Wrap the original on_attach
-local function custom_on_attach(client, bufnr)
-  nvlsp.on_attach(client, bufnr) -- Call NvChad's default on_attach
-  lsp_keymaps(bufnr)             -- Then your custom keymaps
-end
+vim.lsp.config("pylsp", {
+  settings = { pylsp = { plugins = { jedi = vim.empty_dict() } } },
+  before_init = function(_, config)
+    local jedi = vim.tbl_get(config.settings or {}, "pylsp", "plugins", "jedi") or {}
+    if jedi.environment then
+      return
+    end
 
--- lsps with default config
-for _, lsp in ipairs(servers) do
+    -- Prefer a project environment, then the environment used to launch Neovim.
+    local environments = {}
+    if config.root_dir then
+      vim.list_extend(environments, { config.root_dir .. "/.venv", config.root_dir .. "/venv" })
+    end
+    for _, name in ipairs { "VIRTUAL_ENV", "CONDA_PREFIX" } do
+      if vim.env[name] then
+        table.insert(environments, vim.env[name])
+      end
+    end
 
-  if lsp=="clangd" then
-    -- Source for clangd default c++20 config https://www.reddit.com/r/neovim/comments/19f7s3r/comment/kjis1b6/?utm_source=share&utm_medium=web3x&utm_name=web3xcss&utm_term=1&utm_content=share_button
-    lspconfig[lsp].setup {
-        on_attach = custom_on_attach,
-        on_init = nvlsp.on_init,
-        capabilities = nvlsp.capabilities,
-        init_options = {
-            fallbackFlags = {'--std=c++20'}
-          },
-      }
-  else
-      lspconfig[lsp].setup {
-        on_attach = custom_on_attach,
-        on_init = nvlsp.on_init,
-        capabilities = nvlsp.capabilities,
-      }
-  end
-end
+    for _, environment in ipairs(environments) do
+      if vim.fn.executable(environment .. "/bin/python") == 1 then
+        jedi.environment = environment
+        break
+      end
+    end
+  end,
+})
 
-return {
-  {
-    "neovim/nvim-lspconfig",
-    config = function()
-      require "custom.configs.lspconfig"
-    end,
-  },
-}
-
--- configuring single server, example: typescript
--- lspconfig.ts_ls.setup {
---   on_attach = nvlsp.on_attach,
---   on_init = nvlsp.on_init,
---   capabilities = nvlsp.capabilities,
--- }
+-- NvChad supplies shared capabilities, initialization, and lua_ls configuration.
+vim.lsp.enable { "clangd", "pylsp" }

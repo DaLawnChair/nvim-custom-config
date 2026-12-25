@@ -27,7 +27,7 @@ require("lazy").setup({
 
 -- load theme
 dofile(vim.g.base46_cache .. "defaults")
-dofile(vim.g.base46_cache .. "statusline")  
+dofile(vim.g.base46_cache .. "statusline")
 
 require "options"
 require "nvchad.autocmds"
@@ -190,8 +190,10 @@ end, { desc = "Clear terminal screen and scrollback" })
 -- Doesn't work for normal and visual mode since they register that as the terminal ^W input, and may
 -- break it if changed
 -- ctrl backspace is registered as the keybind of C-H
-vim.keymap.set({'i'}, '<C-H>', '<C-w>')
 
+-- 05/12/2026 disable this because this leads to not being able to have <C-h> -> <Left> for movement
+-- vim.keymap.set({'i'}, '<C-H>', '<C-w>')
+vim.keymap.set({'i'}, '<C-H>', '<Left>')
 
 -- 15/05/2026
 -- use gt to enable tab change (`g <tab>`)
@@ -199,3 +201,64 @@ vim.keymap.set('n', 'gt', 'g<tab>')
 
 
 require "plugins"
+
+
+-- setting up tables rendering:
+require('render-markdown').setup({
+    pipe_table = {
+        enabled = true,
+        render_modes = false,
+        cell = 'padded',
+        cell_offset = function()
+            return 0
+        end,
+        padding = 1,
+        min_width = 0,
+        border = {
+            '┌', '┬', '┐',
+            '├', '┼', '┤',
+            '└', '┴', '┘',
+            '│', '─',
+        },
+        border_enabled = true,
+        border_virtual = false,
+        alignment_indicator = '━',
+        head = 'RenderMarkdownTableHead',
+        row = 'RenderMarkdownTableRow',
+        style = 'full',
+        preset = 'heavy'
+    },
+    indent = {
+        -- Mimic org-indent-mode behavior by indenting everything under a heading based on the
+        -- level of the heading. Indenting starts from level 2 headings onward by default.
+        -- Turn on / off org-indent-mode.
+        enabled = false,
+        -- Additional modes to render indents.
+        render_modes = false,
+        -- Amount of additional padding added for each heading level.
+        per_level = 2,
+        -- Heading levels <= this value will not be indented.
+        -- Use 0 to begin indenting from the very first level.
+        skip_level = 1,
+        -- Do not indent heading titles, only the body.
+        skip_heading = false,
+        -- Prefix added when indenting, one per level.
+        icon = '▎',
+        -- Priority to assign to extmarks.
+        priority = 0,
+        -- Applied to icon.
+        highlight = 'RenderMarkdownIndent',
+    },
+    heading = {
+        -- Useful context to have when evaluating values.
+        -- | level    | the number of '#' in the heading marker         |
+        -- | sections | for each level how deeply nested the heading is |
+        -- Turn on / off heading icon & background rendering.
+        enabled = false,
+    },
+    bullet = {
+        -- Turn on / off list bullet rendering
+        enabled=false,
+    }
+})
+
