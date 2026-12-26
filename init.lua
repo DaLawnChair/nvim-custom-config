@@ -262,3 +262,5 @@ require('render-markdown').setup({
     }
 })
 
+-- 25/12/2026 Add this because Neovim v0.11.3 adds in autoread, this can lead to errors when programming in cpp after saving
+vim.g.loaded_autoread = 1
