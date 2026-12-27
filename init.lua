@@ -266,5 +266,4 @@ require('render-markdown').setup({
 vim.g.loaded_autoread = 1
 
 -- 261227 update sessions to include tabs
-vim.opt.sessionoptions = { "buffers", "curdir", "tabpages", "winsize", "help", "globals", "ski
-prtp", "folds" }
+vim.opt.sessionoptions = { "buffers", "curdir", "tabpages", "winsize", "help", "globals", "skiprtp", "folds" } 
